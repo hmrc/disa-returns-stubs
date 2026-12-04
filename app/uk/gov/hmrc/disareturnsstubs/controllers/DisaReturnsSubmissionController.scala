@@ -18,27 +18,49 @@ package uk.gov.hmrc.disareturnsstubs.controllers
 
 import jakarta.inject.{Inject, Singleton}
 import play.api.libs.json.Json
-import play.api.mvc.{Action, AnyContent, ControllerComponents}
+import play.api.mvc.*
 import uk.gov.hmrc.disareturnsstubs.controllers.action.AuthorizationFilter
 import uk.gov.hmrc.disareturnsstubs.models.ZReference
 import uk.gov.hmrc.disareturnsstubs.services.ReportingWindowService
 import uk.gov.hmrc.play.bootstrap.backend.controller.BackendController
 
+import java.util.UUID
 import scala.concurrent.{ExecutionContext, Future}
 
 @Singleton
-class ReportingWindowController @Inject() (
+class DisaReturnsSubmissionController @Inject() (
   cc: ControllerComponents,
-  service: ReportingWindowService,
+  reportingWindowService: ReportingWindowService,
   authorizationFilter: AuthorizationFilter
 )(implicit ec: ExecutionContext)
     extends BackendController(cc) {
 
-  def status(zReference: String): Action[AnyContent] =
-    (Action andThen authorizationFilter).async { request =>
+  def createMonthlyReturn(
+    zReference: String,
+    taxYear: String,
+    month: String
+  ): Action[AnyContent] = Action {
+    Created(Json.obj("submissionId" -> UUID.randomUUID().toString))
+  }
+
+  def storeMonthlyReturnSubmission(
+    zReference: String,
+    taxYear: String,
+    month: String,
+    submissionId: String
+  ): Action[AnyContent] = Action(Ok)
+
+  def declareMonthlyReturn(
+    zReference: String,
+    taxYear: String,
+    month: String
+  ): Action[AnyContent] = Action(Ok)
+
+  def getReportingWindowStatus(zReference: String): Action[AnyContent] =
+    (Action andThen authorizationFilter).async { _ =>
       ZReference.normalize(zReference) match {
         case Some(normalizedZReference) =>
-          service.isOpen(normalizedZReference).map(open => Ok(Json.obj("reportingWindowOpen" -> open)))
+          reportingWindowService.isOpen(normalizedZReference).map(open => Ok(Json.obj("reportingWindowOpen" -> open)))
         case None                       => Future.successful(BadRequest(Json.obj("error" -> "Invalid zReference")))
       }
     }

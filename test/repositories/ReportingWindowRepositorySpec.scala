@@ -60,29 +60,18 @@ class ReportingWindowRepositorySpec extends BaseUnitSpec {
       await(repo.setReportingWindowState(open = true))
       val completedAt = Instant.now().plusMillis(1).truncatedTo(ChronoUnit.MILLIS)
 
-      val result = await(repo.getReportingWindowState)
-      result shouldBe Some(true)
-
       val stored = await(repo.collection.find().headOption()).value
-      stored.updatedAt should be >= startedAt
-      stored.updatedAt should be <= completedAt
+      stored.reportingWindowOpen shouldBe true
+      stored.updatedAt             should be >= startedAt
+      stored.updatedAt             should be <= completedAt
     }
 
     "update the document if it already exists" in {
       await(repo.setReportingWindowState(open = true))
       await(repo.setReportingWindowState(open = false))
 
-      val result = await(repo.getReportingWindowState)
-      result shouldBe Some(false)
-    }
-  }
-
-  "getReportingWindowState" should {
-    "return None when no document exists" in {
-      await(repo.collection.drop().toFuture())
-
-      val result = await(repo.getReportingWindowState)
-      result shouldBe None
+      val stored = await(repo.collection.find().toFuture())
+      stored.map(_.reportingWindowOpen) shouldBe Seq(false)
     }
   }
 }

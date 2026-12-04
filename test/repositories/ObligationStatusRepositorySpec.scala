@@ -16,7 +16,7 @@
 
 package repositories
 
-import org.mongodb.scala.ObservableFuture
+import org.mongodb.scala.{ObservableFuture, SingleObservableFuture}
 import play.api.test.Helpers.await
 import uk.gov.hmrc.disareturnsstubs.models.ObligationStatus
 import uk.gov.hmrc.disareturnsstubs.repositories.ObligationStatusRepository
@@ -31,25 +31,6 @@ class ObligationStatusRepositorySpec extends BaseUnitSpec {
   protected val repository: ObligationStatusRepository =
     new ObligationStatusRepository(mongoComponentForTest)
 
-  "closeObligationStatus" should {
-    "insert a new document with obligationAlreadyMet = true if none exists" in new TestSetup {
-      await(repository.closeObligationStatus(validZReference))
-
-      val stored: Option[ObligationStatus] =
-        await(repository.collection.find().toFuture()).headOption
-      stored shouldBe Some(ObligationStatus(validZReference, obligationAlreadyMet = true))
-    }
-
-    "update an existing document to obligationAlreadyMet = true" in new TestSetup {
-      await(repository.openObligationStatus(validZReference))
-      await(repository.closeObligationStatus(validZReference))
-
-      val stored: Option[ObligationStatus] =
-        await(repository.collection.find().toFuture()).headOption
-      stored shouldBe Some(ObligationStatus(validZReference, obligationAlreadyMet = true))
-    }
-  }
-
   "openObligationStatus" should {
     "insert a new document with obligationAlreadyMet = false if none exists" in new TestSetup {
       await(repository.openObligationStatus(validZReference))
@@ -60,7 +41,7 @@ class ObligationStatusRepositorySpec extends BaseUnitSpec {
     }
 
     "update an existing document to obligationAlreadyMet = false" in new TestSetup {
-      await(repository.closeObligationStatus(validZReference))
+      await(repository.collection.insertOne(ObligationStatus(validZReference, obligationAlreadyMet = true)).toFuture())
       await(repository.openObligationStatus(validZReference))
 
       val stored: Option[ObligationStatus] =
@@ -71,7 +52,7 @@ class ObligationStatusRepositorySpec extends BaseUnitSpec {
 
   "getObligationStatus" should {
     "return Some(true) when obligationAlreadyMet is true" in new TestSetup {
-      await(repository.closeObligationStatus(validZReference))
+      await(repository.collection.insertOne(ObligationStatus(validZReference, obligationAlreadyMet = true)).toFuture())
 
       val result: Option[Boolean] = await(repository.getObligationStatus(validZReference))
       result shouldBe Some(true)

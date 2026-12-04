@@ -16,22 +16,33 @@
 
 package uk.gov.hmrc.disareturnsstubs.controllers
 
+import org.mongodb.scala.SingleObservableFuture
+import org.mongodb.scala.model.{Filters, ReplaceOptions}
 import play.api.libs.json._
 import play.api.mvc.{AnyContentAsJson, Result}
 import play.api.test.Helpers._
 import play.api.test._
 import uk.gov.hmrc.disareturnsstubs.BaseISpec
+import uk.gov.hmrc.disareturnsstubs.models.ObligationStatus
+
 import scala.concurrent.Future
 
-class EtmpControllerISpec extends BaseISpec {
+class EtmpHipControllerISpec extends BaseISpec {
 
-  val obligationStatusEndpoint                                        = "/etmp/check-obligation-status"
-  val reportingWindowEndpoint                                         = "/etmp/check-reporting-window"
+  val obligationStatusEndpoint = "/etmp/check-obligation-status"
 
-  "EtmpController GET /etmp/check-obligation-status/:zReference" should {
+  "EtmpHipController GET /etmp/check-obligation-status/:zReference" should {
 
     "return 200 with obligationAlreadyMet = true" in {
-      await(obligationStatusRepository.closeObligationStatus(validZReference))
+      await(
+        obligationStatusRepository.collection
+          .replaceOne(
+            Filters.eq("zReference", validZReference),
+            ObligationStatus(validZReference, obligationAlreadyMet = true),
+            ReplaceOptions().upsert(true)
+          )
+          .toFuture()
+      )
       val request: FakeRequest[AnyContentAsJson] =
         FakeRequest(GET, s"$obligationStatusEndpoint/$validZReference").withJsonBody(Json.obj())
       val result: Future[Result]                 = route(app, request).get
@@ -52,28 +63,6 @@ class EtmpControllerISpec extends BaseISpec {
       contentAsJson(result) mustBe Json.obj(
         "obligationAlreadyMet" -> false
       )
-    }
-  }
-
-  "EtmpController GET /etmp/check-reporting-window" should {
-
-    "return 200 with reportingWindowOpen = false when stub.reportingWindowScenario is 'closed'" in {
-      await(reportingWindowRepository.setReportingWindowState(false))
-
-      val request = FakeRequest(GET, reportingWindowEndpoint)
-      val result  = route(app, request).get
-
-      status(result) mustBe OK
-      contentAsJson(result) mustBe Json.obj("reportingWindowOpen" -> false)
-    }
-
-    "return 200 with reportingWindowOpen = true when stub.reportingWindowScenario is 'open'" in {
-      await(reportingWindowRepository.setReportingWindowState(true))
-      val request = FakeRequest(GET, reportingWindowEndpoint)
-      val result  = route(app, request).get
-
-      status(result) mustBe OK
-      contentAsJson(result) mustBe Json.obj("reportingWindowOpen" -> true)
     }
   }
 }

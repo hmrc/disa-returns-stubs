@@ -59,14 +59,4 @@ class ReportingWindowRepository @Inject() (mc: MongoComponent, appConfig: AppCon
       )
   }
 
-  def getReportingWindowState: Future[Option[Boolean]] =
-    collection
-      .find(Filters.eq("_id", "test-scenario"))
-      .first()
-      .toFutureOption()
-      .map(_.map { state =>
-        logger
-          .debug(s"[ReportingWindowRepository][getReportingWindowState] Retrieved reporting window state as: [$state]")
-        state.reportingWindowOpen
-      })
 }

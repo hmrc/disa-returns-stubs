@@ -25,15 +25,14 @@ import play.api.inject.guice.GuiceApplicationBuilder
 import play.api.libs.ws.WSClient
 import play.api.test.DefaultAwaitTimeout
 import uk.gov.hmrc.disareturnsstubs.config.AppConfig
-import uk.gov.hmrc.disareturnsstubs.repositories.generatereport.{ReportEventRepository, ReportIssueRepository}
-import uk.gov.hmrc.disareturnsstubs.repositories.{ObligationStatusRepository, ReportingWindowRepository}
+import uk.gov.hmrc.disareturnsstubs.repositories.ObligationStatusRepository
 import uk.gov.hmrc.http.test.WireMockSupport
-
-import scala.reflect.ClassTag
+import _root_.utils.InjectorSupport
 
 trait BaseISpec
     extends PlaySpec
     with GuiceOneServerPerSuite
+    with InjectorSupport
     with DefaultAwaitTimeout
     with ScalaFutures
     with IntegrationPatience
@@ -49,15 +48,9 @@ trait BaseISpec
       )
       .build()
 
-  protected def inject[T: ClassTag]: T =
-    app.injector.instanceOf[T]
-
   protected lazy val wsClient: WSClient = inject[WSClient]
 
-  lazy val reportingWindowRepository: ReportingWindowRepository = inject[ReportingWindowRepository]
   lazy val obligationStatusRepository: ObligationStatusRepository = inject[ObligationStatusRepository]
-  lazy val reportEventRepository: ReportEventRepository = inject[ReportEventRepository]
-  lazy val reportIssueRepository: ReportIssueRepository = inject[ReportIssueRepository]
   lazy val appConfig: AppConfig = inject[AppConfig]
 
   val zReferenceGen: Gen[String] =

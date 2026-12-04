@@ -24,7 +24,7 @@ import uk.gov.hmrc.disareturnsstubs.BaseISpec
 
 import java.util.UUID
 
-class SubmissionsControllerISpec extends BaseISpec {
+class DisaReturnsSubmissionControllerISpec extends BaseISpec {
 
   "POST /disa-returns-submission/monthly/:zReference/:taxYear/:month" should {
     "return 201 Created with a random submission ID without parsing the request body or headers" in {
@@ -76,6 +76,15 @@ class SubmissionsControllerISpec extends BaseISpec {
       val result = route(app, request).get
 
       status(result) mustBe OK
+    }
+  }
+
+  "GET /disa-returns-submission/reporting-window/status/:zReference" should {
+    "return 403 Forbidden without an Authorization header" in {
+      val request = FakeRequest(GET, s"/disa-returns-submission/reporting-window/status/$validZReference")
+      val result  = route(app, request).get
+
+      status(result) mustBe FORBIDDEN
     }
   }
 }
