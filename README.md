@@ -1,7 +1,7 @@
 
 # disa-returns-stubs
 
-This service provides stubs for the external and internal services used by the [ISA Returns service](https://github.com/hmrc/disa-returns). It supports local development and automated testing by simulating NPS, return submission and Upscan interactions.
+This service provides stubs for the external and internal services used by the [ISA Returns service](https://github.com/hmrc/disa-returns). It supports local development and automated testing by simulating HIP, return submission and Upscan interactions.
 
 ### Before running the app
 
@@ -23,10 +23,9 @@ Reference instructions for [setting up docker](https://docs.tax.service.gov.uk/m
 sbt run -Dapplication.router=testOnlyDoNotUseInAppConf.Routes
 ```
 
-You can then query the app to ensure it is working with the following command:
+Other useful sbt commands:
 
 ```bash
-# other useful commands
 sbt clean
 
 sbt reload
@@ -50,9 +49,9 @@ sbt it/test
 
 ### Before you commit
 
-This service leverages scalaFmt to ensure that the code is formatted correctly.
+Run `sbt precommit` to format Scala and sbt files, run the unit and integration tests, and generate a coverage report.
 
-Before you commit, please run the following commands to check that the code is formatted correctly:
+For formatting only:
 
 ```bash
 # checks all source and sbt files are correctly formatted
@@ -71,44 +70,38 @@ sbt scalafmt
 ```
 # Stubbed Endpoints:
 
-## NPS submit monthly return
+## Submit Monthly Return to HIP
 
-- This endpoint is used to submit ISA monthly reporting data to NPS.
+- This endpoint simulates submitting monthly ISA reporting data to HIP. It requires an `Authorization` header.
 
 ### Endpoint:
 ```bash
 POST /disa/:zReference/obligations/monthly
 ```
 
-### Z Reference Based Responses:
+### Responses:
 
-| Z_REF | Status |        Type         |
-|:-----:|:------:|:-------------------:|
-| Z1400 |  400   |     BAD REQUEST     |
-| Z1503 |  503   | SERVICE UNAVAILABLE |
-|  Any  |  204   |     NO CONTENT      |
+| Scenario | Status | Type |
+|:---------|:------:|:-----|
+| Z1400 | 400 | BAD REQUEST |
+| Z1503 | 503 | SERVICE UNAVAILABLE |
+| Other Z-references | 204 | NO CONTENT |
+| Missing `Authorization` header | 403 | FORBIDDEN |
+| Request body too large | 413 | PAYLOAD TOO LARGE |
 
-## NPS Retrieve Reconciliation Report
-
-- This endpoint is used to retrieve reconciliation report from NPS.
+## Declare Monthly Return to HIP
 
 ### Endpoint:
 ```bash
-GET /monthly/:zReference/:taxYear/:month/results?cursor=:cursor&limit=:limit
+POST /disa/:zReference/obligations/monthly/declarations
 ```
 
-- This endpoint requires a report to be generated either via the stub setup endpoint or disa-returns-test-support-api.
-- If no report is generated then any Z_REF other than Z1500 will return 404 NOT_FOUND
-- `cursor` is optional. Omit it for the first page, then pass the raw `nextCursor` value returned by the previous response.
-- `limit` is optional and defaults to 200.
-- Responses contain `returnResults`. `nextCursor` is present only when another page is available; `totalRecords` is not returned.
+### Responses:
 
-### Z Reference Based Responses:
-
-| Z_REF | Status  |         Type          |
-|:-----:|:-------:|:---------------------:|
-| Z1500 |   500   | INTERNAL SERVER ERROR |
-|  Any  | 200/404 | NO CONTENT/NOT FOUND  |
+| Scenario | Status | Type |
+|:---------|:------:|:-----|
+| Z1500 | 500 | INTERNAL SERVER ERROR |
+| Other Z-references | 204 | NO CONTENT |
 
 ## Create Monthly Return
 
@@ -157,7 +150,8 @@ POST /disa-returns-submission/monthly/:zReference/:taxYear/:month/declarations
 
 ## Retrieve Reporting Window Status
 
-- Returns the reporting-window status for a Z-reference. The path value is case-normalized and must be `Z` followed by four digits.
+- Returns a JSON object with a boolean `reportingWindowOpen` field. An active override for the Z-reference takes precedence over the default reporting window.
+- The path value is trimmed and case-normalized and must be `Z` followed by four to eight digits. The request requires an `Authorization` header.
 
 ### Endpoint:
 ```bash
@@ -170,6 +164,7 @@ GET /disa-returns-submission/reporting-window/status/:zReference
 |:---------|:------:|:----:|
 | Valid Z-reference | 200 | OK |
 | Invalid Z-reference | 400 | BAD REQUEST |
+| Missing `Authorization` header | 403 | FORBIDDEN |
 
 
 ## ETMP Retrieve Obligation Status
@@ -187,37 +182,6 @@ GET /etmp/check-obligation-status/:zReference
 |                         Scenario                         | Status |   Type    |
 |:--------------------------------------------------------:|:------:|:---------:|
 |          Successfully returns obligation status          |  200   |    OK     |
-
-## ETMP Retrieve Reporting Window Status
-
-- This endpoint is used to check the reporting window status in ETMP.
-
-### Endpoint:
-```bash
-GET /etmp/check-reporting-window
-```
-
-### Responses:
-
-|                   Scenario                   | Status |    Type    |
-|:--------------------------------------------:|:------:|:----------:|
-| Successfully returns reporting window status |  204   | NO CONTENT |
-|          Reporting window not found          |  404   | NOT FOUND  |
-
-## ETMP Submit Updated Obligation Status
-
-- This endpoint is used to update the obligation status to closed/already met in ETMP.
-
-### Endpoint:
-```bash
-POST /etmp/declaration/:zReference
-```
-
-### Responses:
-
-|                   Scenario                   | Status |   Type    |
-|:--------------------------------------------:|:------:|:---------:|
-|         Successful         |  204   | NO CONTENT |
 
 ## Upscan Initiate
 
@@ -265,35 +229,6 @@ POST /upscan/upload
 Test-only endpoints require the service to run with
 `-Dapplication.router=testOnlyDoNotUseInAppConf.Routes`.
 
-## Clean Reconciliation Report Data
-
-Deletes all tagged report issues for the supplied Z-references, then deletes any issues associated with their current
-report events as a fallback for legacy untagged data, and finally deletes the events. It must not run during active
-traffic for those Z-references. Legacy untagged issues whose report event has already been replaced or removed cannot
-be attributed to a Z-reference and remain until their TTL expires.
-
-### Endpoint:
-```bash
-POST /test-only/reconciliation-report-data/cleanup
-Content-Type: application/json
-```
-
-### Request Body Example:
-```json
-{
-  "zReferences": ["Z1000", "Z1001"]
-}
-```
-
-### Responses:
-
-| Scenario | Status | Type |
-|:---------|:------:|:----:|
-| Data deleted | 204 | NO CONTENT |
-| Empty or invalid request body | 400 | BAD REQUEST |
-
-Z-references are case-normalized and deduplicated before deletion.
-
 ## Clean Reporting Window Overrides
 
 Deletes reporting-window overrides for the supplied Z-references. It must not run during active traffic for those
@@ -337,26 +272,9 @@ PUT /reporting-window-override/:zReference
 | Override stored | 204 | NO CONTENT |
 | Invalid Z-reference or request body | 400 | BAD REQUEST |
 
-## ETMP Open Obligation Status
-
-- This setup endpoint is used to open the obligation status for the supplied zReference.
-
-### Endpoint:
-```bash
-POST /etmp/open-obligation-status/:zReference
-```
-
-### Responses:
-
-|               Scenario                | Status | Type |
-|:-------------------------------------:|:------:|:----:|
-| Successfully opened obligation status |  200   |  OK  |
-
-
 ## ETMP Set Reporting Window Status
 
-- This setup endpoint is used to set the ETMP reporting window status.
-- Simulates both reporting window open and closed for the stubbed ETMP reporting window status endpoint.
+- The API and performance test setup use this endpoint to store the ETMP reporting-window state.
 
 ### Endpoint:
 ```bash
@@ -368,47 +286,7 @@ POST /etmp/reporting-window-state
 |             Scenario              | Status |    Type     |
 |:---------------------------------:|:------:|:-----------:|
 |  Missing or invalid request body  |  400   | BAD REQUEST |
-| Successfully set reporting window |  200   | NO CONTENT  |
-
-## ETMP Retrieve Reporting Window Status
-
-- This setup endpoint is used to retrieve the ETMP reporting window status.
-
-### Endpoint:
-```bash
-GET /etmp/reporting-window-state
-```
-
-### Responses:
-
-|               Scenario                | Status |   Type    |
-|:-------------------------------------:|:------:|:---------:|
-|      Not found reporting window       |  404   | NOT FOUND |
-| Successfully returns reporting window |  200   |    OK     |
-
-## NPS Generate Reconciliation report
-
-- This test-support endpoint is used to generate an NPS reconciliation report for the supplied zReference.
-- You can generate reports containing issues identified: traceAndMatch, oversubscribed & failedEligibility.
-- The number supplied for each field in the request body determines how many issues of that type will be generated in the report.
-
-### Endpoint:
-```bash
-POST /monthly/:zReference/reconciliation
-```
-
-### Request Body Example:
-```bash 
-json { "oversubscribed": 100000, "traceAndMatch": 100000, "failedEligibility": 100000 } 
-```
-
-### Responses:
-
-|           Scenario            | Status |         Type          |
-|:-----------------------------:|:------:|:---------------------:|
-| Successfully generated report |  204   |    NO CONTENT         | 
-|            failed             |  500   | INTERNAL SERVER ERROR |
-
+| Successfully set reporting window |  204   | NO CONTENT  |
 
 ### Further documentation
 

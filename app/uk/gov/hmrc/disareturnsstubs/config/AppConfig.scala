@@ -24,8 +24,6 @@ import javax.inject.{Inject, Singleton}
 class AppConfig @Inject() (config: ServicesConfig) {
 
   val appName: String                      = config.getString("appName")
-  val reportIssueLimit: Int                = config.getInt("reportIssueLimit")
-  val reportTtlDays: Int                   = config.getInt("reportTtlDays")
   val reportingWindowTtlDays: Int          = config.getInt("reportingWindowTtlDays")
   val reportingWindowOverrideTtlHours: Int = config.getInt("reportingWindowOverrideTtlHours")
   val declarationPeriodStart: Int          = config.getInt("declarationPeriodStart")

@@ -19,8 +19,8 @@ package uk.gov.hmrc.disareturnsstubs.controllers
 import play.api.Logging
 import play.api.libs.json._
 import play.api.mvc._
-import uk.gov.hmrc.disareturnsstubs.models.{EtmpObligations, EtmpReportingWindow}
-import uk.gov.hmrc.disareturnsstubs.repositories.{ObligationStatusRepository, ReportingWindowRepository}
+import uk.gov.hmrc.disareturnsstubs.models.EtmpReportingWindow
+import uk.gov.hmrc.disareturnsstubs.repositories.ReportingWindowRepository
 
 import javax.inject.{Inject, Singleton}
 import scala.concurrent.{ExecutionContext, Future}
@@ -28,46 +28,24 @@ import scala.concurrent.{ExecutionContext, Future}
 @Singleton
 class EtmpSetupController @Inject() (
   cc: ControllerComponents,
-  reportingWindowRepository: ReportingWindowRepository,
-  obligationStatusRepository: ObligationStatusRepository
+  reportingWindowRepository: ReportingWindowRepository
 )(implicit ec: ExecutionContext)
     extends AbstractController(cc)
     with Logging {
 
-  def setReportingWindowState(): Action[JsValue] = Action.async(parse.json) { request =>
+  def setMonthlyReturnReportingWindowState(): Action[JsValue] = Action.async(parse.json) { request =>
     request.body.validate[EtmpReportingWindow] match {
       case JsSuccess(value, _) =>
         logger.info(
-          s"[EtmpSetupController][setReportingWindowState] Setting reporting window state as: [${value.reportingWindowOpen}]"
+          s"[EtmpSetupController][setMonthlyReturnReportingWindowState] Setting reporting window state as: [${value.reportingWindowOpen}]"
         )
         reportingWindowRepository.setReportingWindowState(value.reportingWindowOpen).map(_ => NoContent)
       case JsError(errors)     =>
         logger.warn(
-          s"[EtmpSetupController][setReportingWindowState] Failed to set reporting window state with errors: [$errors]"
+          s"[EtmpSetupController][setMonthlyReturnReportingWindowState] Failed to set reporting window state with errors: [$errors]"
         )
         Future.successful(BadRequest(Json.obj("error" -> "Missing or invalid 'reportingWindowOpen' field")))
     }
   }
 
-  def getReportingWindowState: Action[AnyContent] = Action.async {
-    reportingWindowRepository.getReportingWindowState.map {
-      case Some(open) =>
-        logger.info(s"[EtmpSetupController][getReportingWindowState] Retreived reporting window state as: [$open]")
-        Ok(Json.obj("reportingWindowOpen" -> open))
-      case None       =>
-        logger.warn(s"[EtmpSetupController][getReportingWindowState] Reporting window state not found")
-        NotFound(Json.obj("error" -> "No reporting window state found"))
-    }
-  }
-
-  def openObligationStatus(zReference: String): Action[AnyContent] = Action.async {
-    obligationStatusRepository
-      .openObligationStatus(zReference)
-      .map { _ =>
-        logger.info(
-          s"[EtmpSetupController][openObligationStatus] Created open obligation status for IM Ref: [$zReference]"
-        )
-        Ok(Json.toJson(EtmpObligations(obligationAlreadyMet = false)))
-      }
-  }
 }

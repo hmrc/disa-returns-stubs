@@ -19,53 +19,33 @@ package uk.gov.hmrc.disareturnsstubs.controllers
 import play.api.Logging
 import play.api.libs.json.Json
 import play.api.mvc.{Action, AnyContent, ControllerComponents}
-import uk.gov.hmrc.disareturnsstubs.models.{EtmpObligations, EtmpReportingWindow}
-import uk.gov.hmrc.disareturnsstubs.repositories.{ObligationStatusRepository, ReportingWindowRepository}
+import uk.gov.hmrc.disareturnsstubs.models.EtmpObligations
+import uk.gov.hmrc.disareturnsstubs.repositories.ObligationStatusRepository
 import uk.gov.hmrc.play.bootstrap.backend.controller.BackendController
 
 import javax.inject.Inject
 import scala.concurrent.{ExecutionContext, Future}
 
-class EtmpController @Inject() (
+class EtmpHipController @Inject() (
   cc: ControllerComponents,
-  reportingWindowRepository: ReportingWindowRepository,
   obligationStatusRepository: ObligationStatusRepository
 )(implicit
   executionContext: ExecutionContext
 ) extends BackendController(cc)
     with Logging {
 
-  def checkReportingWindowStatus: Action[AnyContent] = Action.async {
-    reportingWindowRepository.getReportingWindowState.map {
-      case Some(open) =>
-        logger.info(s"[EtmpController][checkReportingWindowStatus] ETMP Reporting Window isOpen: $open")
-        Ok(Json.toJson(EtmpReportingWindow(reportingWindowOpen = open)))
-      case None       =>
-        logger.warn(s"[EtmpController][checkReportingWindowStatus] No reporting window state found")
-        NotFound(Json.obj("error" -> "No reporting window state found"))
-    }
-  }
-
-  def declare(zReference: String): Action[AnyContent] = Action.async {
-    logger.info(s"[EtmpController][declare] Declaration received for IM ref: [$zReference], closing obligation status")
-
-    obligationStatusRepository
-      .closeObligationStatus(zReference)
-      .map(_ => NoContent)
-  }
-
-  def checkReturnsObligationStatus(zReference: String): Action[AnyContent] = Action.async {
+  def checkMonthlyReturnsObligationStatus(zReference: String): Action[AnyContent] = Action.async {
     obligationStatusRepository
       .getObligationStatus(zReference)
       .flatMap {
         case Some(status) =>
           logger.info(
-            s"[EtmpController][checkReturnsObligationStatus] Return obligation status for IM ref: [$zReference] with status: [$status]"
+            s"[EtmpHipController][checkMonthlyReturnsObligationStatus] Return obligation status for IM ref: [$zReference] with status: [$status]"
           )
           Future.successful(Ok(Json.toJson(EtmpObligations(obligationAlreadyMet = status))))
         case None         =>
           logger.info(
-            s"[EtmpController][checkReturnsObligationStatus] Return obligation status for IM ref: [$zReference] with status: [false]"
+            s"[EtmpHipController][checkMonthlyReturnsObligationStatus] Return obligation status for IM ref: [$zReference] with status: [false]"
           )
           obligationStatusRepository
             .openObligationStatus(zReference)
