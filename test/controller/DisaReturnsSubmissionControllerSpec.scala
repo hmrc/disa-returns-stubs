@@ -17,25 +17,24 @@
 package controller
 
 import org.mockito.ArgumentMatchers.eq as eqTo
-import org.mockito.Mockito.{never, verify, when}
-import play.api.http.Status.{BAD_REQUEST, OK}
+import org.mockito.Mockito.*
 import play.api.test.FakeRequest
-import play.api.test.Helpers.{contentAsJson, status, stubControllerComponents}
-import uk.gov.hmrc.disareturnsstubs.controllers.ReportingWindowController
+import play.api.test.Helpers.*
+import uk.gov.hmrc.disareturnsstubs.controllers.DisaReturnsSubmissionController
 import uk.gov.hmrc.disareturnsstubs.services.ReportingWindowService
 import utils.BaseUnitSpec
 
 import scala.concurrent.Future
 
-class ReportingWindowControllerSpec extends BaseUnitSpec {
+class DisaReturnsSubmissionControllerSpec extends BaseUnitSpec {
 
-  "status" should {
+  "getReportingWindowStatus" should {
     "use the normalized Z-reference path parameter" in {
       val service    = mock[ReportingWindowService]
-      val controller = new ReportingWindowController(stubControllerComponents(), service, stubAuthFilter)
+      val controller = new DisaReturnsSubmissionController(stubControllerComponents(), service, stubAuthFilter)
       when(service.isOpen(eqTo("Z12345678"))).thenReturn(Future.successful(true))
 
-      val result = controller.status(" z12345678 ")(FakeRequest())
+      val result = controller.getReportingWindowStatus(" z12345678 ")(FakeRequest())
 
       status(result)                                              shouldBe OK
       (contentAsJson(result) \ "reportingWindowOpen").as[Boolean] shouldBe true
@@ -44,10 +43,10 @@ class ReportingWindowControllerSpec extends BaseUnitSpec {
 
     "return a closed status from the service" in {
       val service    = mock[ReportingWindowService]
-      val controller = new ReportingWindowController(stubControllerComponents(), service, stubAuthFilter)
+      val controller = new DisaReturnsSubmissionController(stubControllerComponents(), service, stubAuthFilter)
       when(service.isOpen(eqTo("Z1234"))).thenReturn(Future.successful(false))
 
-      val result = controller.status("Z1234")(FakeRequest())
+      val result = controller.getReportingWindowStatus("Z1234")(FakeRequest())
 
       status(result)                                              shouldBe OK
       (contentAsJson(result) \ "reportingWindowOpen").as[Boolean] shouldBe false
@@ -55,9 +54,9 @@ class ReportingWindowControllerSpec extends BaseUnitSpec {
 
     "return BadRequest for an invalid Z-reference" in {
       val service    = mock[ReportingWindowService]
-      val controller = new ReportingWindowController(stubControllerComponents(), service, stubAuthFilter)
+      val controller = new DisaReturnsSubmissionController(stubControllerComponents(), service, stubAuthFilter)
 
-      val result = controller.status("Z123456789")(FakeRequest())
+      val result = controller.getReportingWindowStatus("Z123456789")(FakeRequest())
 
       status(result)                               shouldBe BAD_REQUEST
       (contentAsJson(result) \ "error").as[String] shouldBe "Invalid zReference"

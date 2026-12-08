@@ -16,8 +16,6 @@
 
 package uk.gov.hmrc.disareturnsstubs.controllers
 
-
-import org.mongodb.scala.SingleObservableFuture
 import play.api.http.HeaderNames.CONTENT_TYPE
 import play.api.http.MimeTypes.JSON
 import play.api.libs.json.Json
@@ -27,7 +25,7 @@ import uk.gov.hmrc.disareturnsstubs.BaseISpec
 
 class EtmpSetupControllerISpec extends BaseISpec {
 
-  "setReportingWindowState" should {
+  "setMonthlyReturnReportingWindowState" should {
     "return 204 NoContent when valid boolean is provided" in {
       val request = FakeRequest(POST, "/etmp/reporting-window-state")
         .withHeaders(CONTENT_TYPE -> JSON)
@@ -50,31 +48,4 @@ class EtmpSetupControllerISpec extends BaseISpec {
     }
   }
 
-  "getReportingWindowState" should {
-    "return 200 with correct JSON when data exists" in {
-      val request = FakeRequest(GET, "/etmp/reporting-window-state")
-      val result = route(app, request).get
-
-      status(result) mustBe OK
-      contentAsJson(result) mustBe Json.obj("reportingWindowOpen" -> true)
-    }
-
-    "return 404 when no data is found" in {
-      await(reportingWindowRepository.collection.drop().toFuture())
-      val request = FakeRequest(GET, "/etmp/reporting-window-state")
-      val result = route(app, request).get
-
-      status(result) mustBe NOT_FOUND
-      (contentAsJson(result) \ "error").as[String] must include("No reporting window state")
-    }
-  }
-
-  "openObligationStatus" should {
-    "return 200 with obligationAlreadyMet = false" in {
-      val request = FakeRequest(POST, s"/etmp/open-obligation-status/$validZReference")
-      val result = route(app, request).get
-      status(result) mustBe OK
-      contentAsJson(result) mustBe Json.obj("obligationAlreadyMet" -> false)
-    }
-  }
 }

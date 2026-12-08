@@ -46,24 +46,6 @@ class ObligationStatusRepository @Inject() (mc: MongoComponent)(implicit ec: Exe
     )
     with Logging {
 
-  def closeObligationStatus(zReference: String): Future[Unit] =
-    collection
-      .updateOne(
-        Filters.eq("zReference", zReference),
-        Updates.combine(
-          Updates.set("obligationAlreadyMet", true),
-          Updates.setOnInsert("zReference", zReference),
-          Updates.setOnInsert("createdAt", Instant.now)
-        ),
-        UpdateOptions().upsert(true)
-      )
-      .toFuture()
-      .map(_ =>
-        logger.debug(
-          s"[ObligationStatusRepository][closeObligationStatus] Closed obligation status for IM Ref: [$zReference]"
-        )
-      )
-
   def openObligationStatus(zReference: String): Future[Unit] =
     collection
       .updateOne(

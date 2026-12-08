@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 HM Revenue & Customs
+ * Copyright 2026 HM Revenue & Customs
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,12 +14,14 @@
  * limitations under the License.
  */
 
-package uk.gov.hmrc.disareturnsstubs.models.generatereport
+package utils
 
-import play.api.libs.json.{Json, OFormat}
+import play.api.Application
 
-case class GenerateReportRequest(oversubscribed: Int, traceAndMatch: Int, failedEligibility: Int)
+import scala.reflect.ClassTag
 
-object GenerateReportRequest {
-  implicit val format: OFormat[GenerateReportRequest] = Json.format[GenerateReportRequest]
+trait InjectorSupport {
+  def app: Application
+
+  protected def inject[T: ClassTag]: T = app.injector.instanceOf[T]
 }
