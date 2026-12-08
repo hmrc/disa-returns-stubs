@@ -19,7 +19,7 @@ package uk.gov.hmrc.disareturnsstubs.testOnly.controllers
 import jakarta.inject.{Inject, Singleton}
 import play.api.libs.json.JsValue
 import play.api.mvc.{Action, ControllerComponents}
-import uk.gov.hmrc.disareturnsstubs.models.ZReference
+import uk.gov.hmrc.disareturnsstubs.models.ZReferenceValidator
 import uk.gov.hmrc.disareturnsstubs.repositories.ReportingWindowOverrideRepository
 import uk.gov.hmrc.play.bootstrap.backend.controller.BackendController
 
@@ -28,19 +28,20 @@ import scala.concurrent.{ExecutionContext, Future}
 @Singleton
 class TestOnlyReportingWindowOverrideController @Inject() (
   cc: ControllerComponents,
-  reportingWindowOverrideRepository: ReportingWindowOverrideRepository
+  reportingWindowOverrideRepository: ReportingWindowOverrideRepository,
+  zReferenceValidator: ZReferenceValidator
 )(implicit ec: ExecutionContext)
     extends BackendController(cc) {
 
   def delete(): Action[JsValue] = Action.async(parse.json) { request =>
     (request.body \ "zReferences").validate[Seq[String]].asOpt match {
       case Some(zReferences) if zReferences.nonEmpty =>
-        val normalized = zReferences.map(ZReference.normalize)
+        val normalised = zReferences.map(zReferenceValidator.normalise)
 
-        if (normalized.exists(_.isEmpty)) {
+        if (normalised.exists(_.isEmpty)) {
           Future.successful(BadRequest)
         } else {
-          reportingWindowOverrideRepository.deleteByZReferences(normalized.flatten.distinct).map(_ => NoContent)
+          reportingWindowOverrideRepository.deleteByZReferences(normalised.flatten.distinct).map(_ => NoContent)
         }
       case _                                         => Future.successful(BadRequest)
     }

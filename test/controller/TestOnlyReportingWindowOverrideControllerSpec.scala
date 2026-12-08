@@ -24,6 +24,7 @@ import play.api.http.Status.{BAD_REQUEST, NO_CONTENT}
 import play.api.libs.json.Json
 import play.api.test.FakeRequest
 import play.api.test.Helpers.{POST, status, stubControllerComponents}
+import uk.gov.hmrc.disareturnsstubs.models.RegexZReferenceValidator
 import uk.gov.hmrc.disareturnsstubs.repositories.ReportingWindowOverrideRepository
 import uk.gov.hmrc.disareturnsstubs.testOnly.controllers.TestOnlyReportingWindowOverrideController
 import utils.BaseUnitSpec
@@ -40,11 +41,15 @@ class TestOnlyReportingWindowOverrideControllerSpec extends BaseUnitSpec {
   "delete" should {
     "delete overrides for normalized Z-references" in {
       val repository  = mock[ReportingWindowOverrideRepository]
-      val controller  = new TestOnlyReportingWindowOverrideController(stubControllerComponents(), repository)
-      val zReferences = Seq("Z1234", "Z5678")
+      val controller  = new TestOnlyReportingWindowOverrideController(
+        stubControllerComponents(),
+        repository,
+        new RegexZReferenceValidator
+      )
+      val zReferences = Seq("Z1234", "Z567890")
       when(repository.deleteByZReferences(zReferences)).thenReturn(Future.unit)
 
-      val result = controller.delete()(request(Seq("z1234", "Z5678", "Z1234")))
+      val result = controller.delete()(request(Seq("z1234", "Z567890", "Z1234")))
 
       status(result) shouldBe NO_CONTENT
       verify(repository).deleteByZReferences(zReferences)
@@ -52,7 +57,11 @@ class TestOnlyReportingWindowOverrideControllerSpec extends BaseUnitSpec {
 
     "return BadRequest when a Z-reference is invalid" in {
       val repository = mock[ReportingWindowOverrideRepository]
-      val controller = new TestOnlyReportingWindowOverrideController(stubControllerComponents(), repository)
+      val controller = new TestOnlyReportingWindowOverrideController(
+        stubControllerComponents(),
+        repository,
+        new RegexZReferenceValidator
+      )
 
       val result = controller.delete()(request(Seq("invalid")))
 

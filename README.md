@@ -151,7 +151,7 @@ POST /disa-returns-submission/monthly/:zReference/:taxYear/:month/declarations
 ## Retrieve Reporting Window Status
 
 - Returns a JSON object with a boolean `reportingWindowOpen` field. An active override for the Z-reference takes precedence over the default reporting window.
-- The path value is trimmed and case-normalized and must be `Z` followed by four to eight digits. The request requires an `Authorization` header.
+- The path value is trimmed and normalised to uppercase and must be `Z` followed by exactly four or six digits. The request requires an `Authorization` header.
 
 ### Endpoint:
 ```bash

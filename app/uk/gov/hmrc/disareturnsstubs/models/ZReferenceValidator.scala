@@ -18,13 +18,17 @@ package uk.gov.hmrc.disareturnsstubs.models
 
 import java.util.Locale
 
-object ZReference {
-  // We allow 4-8 here instead of just 4, to support loose validation for performance testing in staging
-  // where we need a larger pool of Zreferences than just 9999
-  private val Pattern = "Z[0-9]{4,8}".r
+trait ZReferenceValidator {
+  def isValid(zReference: String): Boolean
+  def normalise(zReference: String): Option[String]
+}
 
-  def normalize(value: String): Option[String] = {
-    val normalized = value.trim.toUpperCase(Locale.ROOT)
-    Option.when(Pattern.matches(normalized))(normalized)
-  }
+final class RegexZReferenceValidator extends ZReferenceValidator {
+  private val pattern = "^Z([0-9]{4}|[0-9]{6})$".r
+
+  override def isValid(zReference: String): Boolean =
+    Option(zReference).exists(pattern.matches)
+
+  override def normalise(zReference: String): Option[String] =
+    Option(zReference).map(_.trim.toUpperCase(Locale.ROOT)).filter(isValid)
 }

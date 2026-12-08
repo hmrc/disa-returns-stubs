@@ -26,7 +26,7 @@ import play.api.libs.json.Json
 import play.api.test.FakeRequest
 import play.api.test.Helpers.{PUT, contentAsJson, status, stubControllerComponents}
 import uk.gov.hmrc.disareturnsstubs.controllers.ReportingWindowOverrideController
-import uk.gov.hmrc.disareturnsstubs.models.ReportingWindowOverrideRequest
+import uk.gov.hmrc.disareturnsstubs.models.{RegexZReferenceValidator, ReportingWindowOverrideRequest}
 import uk.gov.hmrc.disareturnsstubs.repositories.ReportingWindowOverrideRepository
 import utils.BaseUnitSpec
 
@@ -49,18 +49,20 @@ class ReportingWindowOverrideControllerSpec extends BaseUnitSpec {
   "set" should {
     "store a valid override using the normalized Z-reference" in {
       val repository = mock[ReportingWindowOverrideRepository]
-      val controller = new ReportingWindowOverrideController(stubControllerComponents(), repository)
-      when(repository.set(eqTo("Z1234"), any())).thenReturn(Future.unit)
+      val controller =
+        new ReportingWindowOverrideController(stubControllerComponents(), repository, new RegexZReferenceValidator)
+      when(repository.set(eqTo("Z123456"), any())).thenReturn(Future.unit)
 
-      val result = controller.set(" z1234 ")(request(validBody))
+      val result = controller.set(" z123456 ")(request(validBody))
 
       status(result) shouldBe NO_CONTENT
-      verify(repository).set("Z1234", ReportingWindowOverrideRequest(startDate, endDate))
+      verify(repository).set("Z123456", ReportingWindowOverrideRequest(startDate, endDate))
     }
 
     "return BadRequest for an invalid Z-reference" in {
       val repository = mock[ReportingWindowOverrideRepository]
-      val controller = new ReportingWindowOverrideController(stubControllerComponents(), repository)
+      val controller =
+        new ReportingWindowOverrideController(stubControllerComponents(), repository, new RegexZReferenceValidator)
 
       val result = controller.set("Z123")(request(validBody))
 
@@ -71,7 +73,8 @@ class ReportingWindowOverrideControllerSpec extends BaseUnitSpec {
 
     "return BadRequest for an invalid override" in {
       val repository  = mock[ReportingWindowOverrideRepository]
-      val controller  = new ReportingWindowOverrideController(stubControllerComponents(), repository)
+      val controller  =
+        new ReportingWindowOverrideController(stubControllerComponents(), repository, new RegexZReferenceValidator)
       val invalidBody = Json.obj(
         "startDate" -> endDate.toString,
         "endDate"   -> startDate.toString

@@ -18,14 +18,17 @@ package uk.gov.hmrc.disareturnsstubs.config
 
 import com.google.inject.AbstractModule
 import com.google.inject.Provides
+import uk.gov.hmrc.disareturnsstubs.models.{RegexZReferenceValidator, ZReferenceValidator}
 
 import java.time.{Clock, ZoneOffset}
 import javax.inject.Singleton
 
 class Module extends AbstractModule {
 
-  override def configure(): Unit =
+  override def configure(): Unit = {
     bind(classOf[AppConfig]).asEagerSingleton()
+    bind(classOf[ZReferenceValidator]).to(classOf[RegexZReferenceValidator])
+  }
 
   @Provides
   @Singleton

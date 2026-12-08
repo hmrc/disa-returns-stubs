@@ -20,7 +20,7 @@ import jakarta.inject.{Inject, Singleton}
 import play.api.libs.json.Json
 import play.api.mvc.*
 import uk.gov.hmrc.disareturnsstubs.controllers.action.AuthorizationFilter
-import uk.gov.hmrc.disareturnsstubs.models.ZReference
+import uk.gov.hmrc.disareturnsstubs.models.ZReferenceValidator
 import uk.gov.hmrc.disareturnsstubs.services.ReportingWindowService
 import uk.gov.hmrc.play.bootstrap.backend.controller.BackendController
 
@@ -31,7 +31,8 @@ import scala.concurrent.{ExecutionContext, Future}
 class DisaReturnsSubmissionController @Inject() (
   cc: ControllerComponents,
   reportingWindowService: ReportingWindowService,
-  authorizationFilter: AuthorizationFilter
+  authorizationFilter: AuthorizationFilter,
+  zReferenceValidator: ZReferenceValidator
 )(implicit ec: ExecutionContext)
     extends BackendController(cc) {
 
@@ -58,9 +59,9 @@ class DisaReturnsSubmissionController @Inject() (
 
   def getReportingWindowStatus(zReference: String): Action[AnyContent] =
     (Action andThen authorizationFilter).async { _ =>
-      ZReference.normalize(zReference) match {
-        case Some(normalizedZReference) =>
-          reportingWindowService.isOpen(normalizedZReference).map(open => Ok(Json.obj("reportingWindowOpen" -> open)))
+      zReferenceValidator.normalise(zReference) match {
+        case Some(normalisedZReference) =>
+          reportingWindowService.isOpen(normalisedZReference).map(open => Ok(Json.obj("reportingWindowOpen" -> open)))
         case None                       => Future.successful(BadRequest(Json.obj("error" -> "Invalid zReference")))
       }
     }
