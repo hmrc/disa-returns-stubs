@@ -19,7 +19,7 @@ package uk.gov.hmrc.disareturnsstubs.controllers
 import jakarta.inject.{Inject, Singleton}
 import play.api.libs.json.{JsValue, Json}
 import play.api.mvc.{Action, ControllerComponents}
-import uk.gov.hmrc.disareturnsstubs.models.{ReportingWindowOverrideRequest, ZReference}
+import uk.gov.hmrc.disareturnsstubs.models.{ReportingWindowOverrideRequest, ZReferenceValidator}
 import uk.gov.hmrc.disareturnsstubs.repositories.ReportingWindowOverrideRepository
 import uk.gov.hmrc.play.bootstrap.backend.controller.BackendController
 
@@ -28,19 +28,20 @@ import scala.concurrent.{ExecutionContext, Future}
 @Singleton
 class ReportingWindowOverrideController @Inject() (
   cc: ControllerComponents,
-  repository: ReportingWindowOverrideRepository
+  repository: ReportingWindowOverrideRepository,
+  zReferenceValidator: ZReferenceValidator
 )(implicit ec: ExecutionContext)
     extends BackendController(cc) {
 
   def set(zReference: String): Action[JsValue] = Action.async(parse.json) { request =>
-    ZReference.normalize(zReference) match {
+    zReferenceValidator.normalise(zReference) match {
       case None                       => Future.successful(BadRequest(Json.obj("error" -> "Invalid zReference")))
-      case Some(normalizedZReference) =>
+      case Some(normalisedZReference) =>
         request.body
           .validate[ReportingWindowOverrideRequest]
           .fold(
             _ => Future.successful(BadRequest(Json.obj("error" -> "Invalid reporting window override"))),
-            overrideRequest => repository.set(normalizedZReference, overrideRequest).map(_ => NoContent)
+            overrideRequest => repository.set(normalisedZReference, overrideRequest).map(_ => NoContent)
           )
     }
   }

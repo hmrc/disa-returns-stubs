@@ -21,6 +21,7 @@ import org.mockito.Mockito.*
 import play.api.test.FakeRequest
 import play.api.test.Helpers.*
 import uk.gov.hmrc.disareturnsstubs.controllers.DisaReturnsSubmissionController
+import uk.gov.hmrc.disareturnsstubs.models.RegexZReferenceValidator
 import uk.gov.hmrc.disareturnsstubs.services.ReportingWindowService
 import utils.BaseUnitSpec
 
@@ -31,19 +32,29 @@ class DisaReturnsSubmissionControllerSpec extends BaseUnitSpec {
   "getReportingWindowStatus" should {
     "use the normalized Z-reference path parameter" in {
       val service    = mock[ReportingWindowService]
-      val controller = new DisaReturnsSubmissionController(stubControllerComponents(), service, stubAuthFilter)
-      when(service.isOpen(eqTo("Z12345678"))).thenReturn(Future.successful(true))
+      val controller = new DisaReturnsSubmissionController(
+        stubControllerComponents(),
+        service,
+        stubAuthFilter,
+        new RegexZReferenceValidator
+      )
+      when(service.isOpen(eqTo("Z123456"))).thenReturn(Future.successful(true))
 
-      val result = controller.getReportingWindowStatus(" z12345678 ")(FakeRequest())
+      val result = controller.getReportingWindowStatus(" z123456 ")(FakeRequest())
 
       status(result)                                              shouldBe OK
       (contentAsJson(result) \ "reportingWindowOpen").as[Boolean] shouldBe true
-      verify(service).isOpen("Z12345678")
+      verify(service).isOpen("Z123456")
     }
 
     "return a closed status from the service" in {
       val service    = mock[ReportingWindowService]
-      val controller = new DisaReturnsSubmissionController(stubControllerComponents(), service, stubAuthFilter)
+      val controller = new DisaReturnsSubmissionController(
+        stubControllerComponents(),
+        service,
+        stubAuthFilter,
+        new RegexZReferenceValidator
+      )
       when(service.isOpen(eqTo("Z1234"))).thenReturn(Future.successful(false))
 
       val result = controller.getReportingWindowStatus("Z1234")(FakeRequest())
@@ -54,12 +65,18 @@ class DisaReturnsSubmissionControllerSpec extends BaseUnitSpec {
 
     "return BadRequest for an invalid Z-reference" in {
       val service    = mock[ReportingWindowService]
-      val controller = new DisaReturnsSubmissionController(stubControllerComponents(), service, stubAuthFilter)
+      val controller = new DisaReturnsSubmissionController(
+        stubControllerComponents(),
+        service,
+        stubAuthFilter,
+        new RegexZReferenceValidator
+      )
 
-      val result = controller.getReportingWindowStatus("Z123456789")(FakeRequest())
-
-      status(result)                               shouldBe BAD_REQUEST
-      (contentAsJson(result) \ "error").as[String] shouldBe "Invalid zReference"
+      Seq("Z12345", "Z1234567", "Z12345678").foreach { reference =>
+        val result = controller.getReportingWindowStatus(reference)(FakeRequest())
+        status(result)                               shouldBe BAD_REQUEST
+        (contentAsJson(result) \ "error").as[String] shouldBe "Invalid zReference"
+      }
       verify(service, never()).isOpen(org.mockito.ArgumentMatchers.any())
     }
   }
