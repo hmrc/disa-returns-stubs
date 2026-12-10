@@ -202,6 +202,11 @@ POST /upscan/v2/initiate
 
 - This endpoint proxies file uploads to `upscan-stub`, allowing `disa-returns-frontend` to test its upscan integration locally.
 - Most uploads are forwarded to `upscan-stub` unchanged, and the resulting redirect (`success_action_redirect`/`error_action_redirect`) is passed back to the browser.
+- `api.max-request-size` remains `10MB` for API/raw request bodies. UI uploads have a separate
+  `upscan.upload.max-request-size` setting, defaulting to `1GB`, applied only to this route's multipart parser.
+  The shared transport ceiling permits the larger upload, while other routes retain their normal body-parser limits.
+- Files are forwarded from disk in 64 KiB chunks, keeping each chunk below Upscan stub's default 1 MiB limit.
+  This avoids loading whole uploads into the proxy's heap and preserves streaming when an upload is retried.
 - Certain scenarios that `upscan-stub` does not support are intercepted by this stub directly. Other scenarios are simulated by `upscan-stub` based on the **uploaded filename**, allowing different upscan error and processing outcomes to be triggered locally.
 
 ### Endpoint:

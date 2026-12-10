@@ -17,7 +17,7 @@
 package uk.gov.hmrc.disareturnsstubs.controllers.upscan
 
 import org.apache.pekko.util.ByteString
-import play.api.Logging
+import play.api.{Configuration, Logging}
 import play.api.http.HeaderNames.{CONTENT_TYPE, LOCATION}
 import play.api.http.HttpEntity
 import play.api.http.MimeTypes.{TEXT => TEXT_MIME_TYPE}
@@ -35,10 +35,13 @@ import scala.util.{Failure, Success}
 
 class UpscanController @Inject() (
   cc: ControllerComponents,
-  upscanProxyConnector: UpscanProxyConnector
+  upscanProxyConnector: UpscanProxyConnector,
+  configuration: Configuration
 )(implicit ec: ExecutionContext)
     extends BackendController(cc)
     with Logging {
+
+  private val uploadMaxRequestSize = configuration.underlying.getBytes("upscan.upload.max-request-size")
 
   private val allowedContentTypes: Set[String] = Set(
     "text/csv",
@@ -64,7 +67,7 @@ class UpscanController @Inject() (
     }
 
   def upload(): Action[MultipartFormData[Files.TemporaryFile]] =
-    Action.async(parse.multipartFormData) { implicit request =>
+    Action.async(parse.multipartFormData(maxLength = uploadMaxRequestSize)) { implicit request =>
       implicit val hc: HeaderCarrier = HeaderCarrierConverter.fromRequest(request)
       request.body.file("file") match {
         case Some(file) if file.filename.toLowerCase.contains("empty") =>
