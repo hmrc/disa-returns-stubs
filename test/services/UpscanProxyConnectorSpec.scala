@@ -18,6 +18,10 @@ package uk.gov.hmrc.disareturnsstubs.connectors
 
 import com.typesafe.config.{Config, ConfigFactory}
 import org.apache.pekko.actor.ActorSystem
+import org.apache.pekko.stream.Materializer
+import org.apache.pekko.stream.scaladsl.{Sink, Source}
+import org.apache.pekko.util.ByteString
+import org.mockito.ArgumentCaptor
 import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito.{times, verify, when}
 import play.api.http.MimeTypes.TEXT
@@ -32,6 +36,7 @@ import uk.gov.hmrc.http.{HttpResponse, StringContextOps, UpstreamErrorResponse}
 import utils.BaseUnitSpec
 
 import scala.concurrent.Future
+import java.nio.file.Files as NioFiles
 
 class UpscanProxyConnectorSpec extends BaseUnitSpec {
 
@@ -97,6 +102,34 @@ class UpscanProxyConnectorSpec extends BaseUnitSpec {
   }
 
   "upload" should {
+
+    "stream a file larger than Upscan's 1 MiB chunk limit in bounded chunks, preserving all bytes on retry" in new TestSetup {
+      implicit val materializer: Materializer = inject[Materializer]
+      val temporary                           = SingletonTemporaryFileCreator.create("large-upload", ".csv")
+      val expected                            = Array.tabulate[Byte](2 * 1024 * 1024 + 123)(index => (index % 251).toByte)
+      NioFiles.write(temporary.path, expected)
+      val filePart                            = MultipartFormData.FilePart("file", "large.csv", Some("text/csv"), temporary)
+      val captured                            = ArgumentCaptor.forClass(classOf[Source[MultipartFormData.Part[Source[ByteString, ?]], ?]])
+      when(mockRequest.execute[HttpResponse](any(), any())).thenReturn(Future.successful(mockResponse))
+      try {
+        connector.upload(Some(filePart), Map("key" -> Seq("value1", "value2"))).futureValue shouldBe mockResponse
+        verify(mockRequest).withBody(captured.capture())(any(), any(), any())
+        val parts  = captured.getValue.runWith(Sink.seq).futureValue
+        parts.collect { case field: MultipartFormData.DataPart =>
+          field.value
+        } should contain allOf ("value1", "value2")
+        val file   = parts
+          .collectFirst { case part: MultipartFormData.FilePart[?] =>
+            part.asInstanceOf[MultipartFormData.FilePart[Source[ByteString, ?]]]
+          }
+          .getOrElse(fail("Multipart request contained no file"))
+        val chunks = file.ref.runWith(Sink.seq).futureValue
+        chunks.size                                              should be > 1
+        chunks.map(_.size).max                                   should be <= (64 * 1024)
+        chunks.foldLeft(ByteString.empty)(_ ++ _)              shouldBe ByteString(expected)
+        file.ref.runFold(ByteString.empty)(_ ++ _).futureValue shouldBe ByteString(expected)
+      } finally temporary.delete()
+    }
 
     "POST a multipart request with the file to upscan-stub" in new TestSetup {
 

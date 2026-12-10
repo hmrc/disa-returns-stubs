@@ -19,7 +19,7 @@ package uk.gov.hmrc.disareturnsstubs.connectors
 import com.google.inject.Inject
 import com.typesafe.config.Config
 import org.apache.pekko.actor.ActorSystem
-import org.apache.pekko.stream.scaladsl.Source
+import org.apache.pekko.stream.scaladsl.{FileIO, Source}
 import org.apache.pekko.util.ByteString
 import play.api.libs.Files
 import play.api.libs.json.JsValue
@@ -29,7 +29,6 @@ import uk.gov.hmrc.disareturnsstubs.config.AppConfig
 import uk.gov.hmrc.http.client.HttpClientV2
 import uk.gov.hmrc.http.{HeaderCarrier, HttpResponse, StringContextOps}
 
-import java.nio.file.{Files => NioFiles}
 import scala.concurrent.{ExecutionContext, Future}
 
 class UpscanProxyConnector @Inject() (
@@ -65,7 +64,7 @@ class UpscanProxyConnector @Inject() (
           key = "file",
           filename = f.filename,
           contentType = f.contentType,
-          ref = Source.single(ByteString(NioFiles.readAllBytes(f.ref.path)))
+          ref = FileIO.fromPath(f.ref.path, chunkSize = 64 * 1024)
         )
       }
 

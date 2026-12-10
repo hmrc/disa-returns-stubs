@@ -39,7 +39,11 @@ class UpscanControllerSpec extends BaseUnitSpec {
   trait TestSetup {
 
     val mockConnector: UpscanProxyConnector = mock[UpscanProxyConnector]
-    val controller: UpscanController        = new UpscanController(stubControllerComponents(), mockConnector)
+    val controller: UpscanController        = new UpscanController(
+      stubControllerComponents(),
+      mockConnector,
+      app.configuration
+    )
 
     val returnsPrefix: String = "/submit-manage-isas-return"
     val frontendBaseUrl       = "http://localhost:1205"
