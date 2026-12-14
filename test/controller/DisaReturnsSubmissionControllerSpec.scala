@@ -18,66 +18,68 @@ package controller
 
 import org.mockito.ArgumentMatchers.eq as eqTo
 import org.mockito.Mockito.*
+import play.api.libs.json.Json
 import play.api.test.FakeRequest
 import play.api.test.Helpers.*
 import uk.gov.hmrc.disareturnsstubs.controllers.DisaReturnsSubmissionController
-import uk.gov.hmrc.disareturnsstubs.models.RegexZReferenceValidator
-import uk.gov.hmrc.disareturnsstubs.services.ReportingWindowService
+import uk.gov.hmrc.disareturnsstubs.models.{RegexZReferenceValidator, ReportingStatus}
+import uk.gov.hmrc.disareturnsstubs.services.ReportingStatusService
 import utils.BaseUnitSpec
 
+import java.time.Instant
 import scala.concurrent.Future
 
 class DisaReturnsSubmissionControllerSpec extends BaseUnitSpec {
 
-  "getReportingWindowStatus" should {
-    "use the normalized Z-reference path parameter" in {
-      val service    = mock[ReportingWindowService]
-      val controller = new DisaReturnsSubmissionController(
+  private trait Setup {
+    val statusService: ReportingStatusService = mock[ReportingStatusService]
+    val controller                            =
+      new DisaReturnsSubmissionController(
         stubControllerComponents(),
-        service,
+        statusService,
         stubAuthFilter,
         new RegexZReferenceValidator
       )
-      when(service.isOpen(eqTo("Z123456"))).thenReturn(Future.successful(true))
+  }
 
-      val result = controller.getReportingWindowStatus(" z123456 ")(FakeRequest())
+  "getMonthlyReturnReportingStatus" should {
+    val reportingStatus = ReportingStatus(
+      reportingWindowOpen = true,
+      reportingWindowStart = Instant.parse("2026-08-06T00:00:00Z"),
+      reportingWindowEnd = Instant.parse("2026-08-19T23:59:59Z"),
+      resolvedAt = Instant.parse("2026-08-10T12:00:00Z"),
+      taxYear = "2026-27",
+      month = 7,
+      obligationClosed = false,
+      monthlyReturnDeclared = false
+    )
 
-      status(result)                                              shouldBe OK
-      (contentAsJson(result) \ "reportingWindowOpen").as[Boolean] shouldBe true
-      verify(service).isOpen("Z123456")
+    "return the reporting status for the normalized Z-reference" in new Setup {
+      when(statusService.get(eqTo("Z123456"))).thenReturn(Future.successful(reportingStatus))
+
+      val result = controller.getMonthlyReturnReportingStatus(" z123456 ")(FakeRequest())
+
+      status(result)        shouldBe OK
+      contentAsJson(result) shouldBe Json.obj(
+        "reportingWindowOpen"   -> true,
+        "reportingWindowStart"  -> "2026-08-06T00:00:00Z",
+        "reportingWindowEnd"    -> "2026-08-19T23:59:59Z",
+        "resolvedAt"            -> "2026-08-10T12:00:00Z",
+        "taxYear"               -> "2026-27",
+        "month"                 -> 7,
+        "obligationClosed"      -> false,
+        "monthlyReturnDeclared" -> false
+      )
+      verify(statusService).get("Z123456")
     }
 
-    "return a closed status from the service" in {
-      val service    = mock[ReportingWindowService]
-      val controller = new DisaReturnsSubmissionController(
-        stubControllerComponents(),
-        service,
-        stubAuthFilter,
-        new RegexZReferenceValidator
-      )
-      when(service.isOpen(eqTo("Z1234"))).thenReturn(Future.successful(false))
-
-      val result = controller.getReportingWindowStatus("Z1234")(FakeRequest())
-
-      status(result)                                              shouldBe OK
-      (contentAsJson(result) \ "reportingWindowOpen").as[Boolean] shouldBe false
-    }
-
-    "return BadRequest for an invalid Z-reference" in {
-      val service    = mock[ReportingWindowService]
-      val controller = new DisaReturnsSubmissionController(
-        stubControllerComponents(),
-        service,
-        stubAuthFilter,
-        new RegexZReferenceValidator
-      )
-
+    "return BadRequest for an invalid Z-reference" in new Setup {
       Seq("Z12345", "Z1234567", "Z12345678").foreach { reference =>
-        val result = controller.getReportingWindowStatus(reference)(FakeRequest())
+        val result = controller.getMonthlyReturnReportingStatus(reference)(FakeRequest())
         status(result)                               shouldBe BAD_REQUEST
         (contentAsJson(result) \ "error").as[String] shouldBe "Invalid zReference"
       }
-      verify(service, never()).isOpen(org.mockito.ArgumentMatchers.any())
+      verify(statusService, never()).get(org.mockito.ArgumentMatchers.any())
     }
   }
 }

@@ -22,6 +22,7 @@ import play.api.test.FakeRequest
 import play.api.test.Helpers.*
 import uk.gov.hmrc.disareturnsstubs.BaseISpec
 
+import java.time.Instant
 import java.util.UUID
 
 class DisaReturnsSubmissionControllerISpec extends BaseISpec {
@@ -39,7 +40,7 @@ class DisaReturnsSubmissionControllerISpec extends BaseISpec {
       val firstResult  = route(app, request).get
       val secondResult = route(app, request).get
 
-      status(firstResult)  mustBe CREATED
+      status(firstResult) mustBe CREATED
       status(secondResult) mustBe CREATED
 
       val firstSubmissionId  = UUID.fromString((contentAsJson(firstResult) \ "submissionId").as[String])
@@ -79,12 +80,33 @@ class DisaReturnsSubmissionControllerISpec extends BaseISpec {
     }
   }
 
-  "GET /disa-returns-submission/reporting-window/status/:zReference" should {
-    "return 403 Forbidden without an Authorization header" in {
-      val request = FakeRequest(GET, s"/disa-returns-submission/reporting-window/status/$validZReference")
-      val result  = route(app, request).get
+  "GET /disa-returns-submission/monthly/:zReference/reporting-status" should {
+    val path = s"/disa-returns-submission/monthly/$validZReference/reporting-status"
 
-      status(result) mustBe FORBIDDEN
+    "return 200 OK with the full reporting status" in {
+      val result = route(app, FakeRequest(GET, path).withHeaders(AUTHORIZATION -> "internal-auth-token")).get
+
+      status(result) mustBe OK
+      val json = contentAsJson(result)
+      (json \ "reportingWindowOpen").as[Boolean] mustBe a[Boolean]
+      (json \ "reportingWindowStart").as[Instant] mustBe an[Instant]
+      (json \ "reportingWindowEnd").as[Instant] mustBe an[Instant]
+      (json \ "resolvedAt").as[Instant] mustBe an[Instant]
+      (json \ "taxYear").as[String] must fullyMatch regex """\d{4}-\d{2}"""
+      (json \ "month").as[Int]      must (be >= 1 and be <= 12)
+      (json \ "obligationClosed").as[Boolean] mustBe false
+      (json \ "monthlyReturnDeclared").as[Boolean] mustBe false
+    }
+
+    "return 400 Bad Request for an invalid Z-reference" in {
+      val request = FakeRequest(GET, "/disa-returns-submission/monthly/Z123456789/reporting-status")
+        .withHeaders(AUTHORIZATION -> "internal-auth-token")
+
+      status(route(app, request).get) mustBe BAD_REQUEST
+    }
+
+    "return 403 Forbidden without an Authorization header" in {
+      status(route(app, FakeRequest(GET, path)).get) mustBe FORBIDDEN
     }
   }
 }

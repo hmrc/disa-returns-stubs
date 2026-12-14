@@ -63,16 +63,18 @@ class ReportingWindowOverrideISpec extends BaseISpec with BeforeAndAfterEach {
 
       val overridden = route(
         app,
-        FakeRequest(GET, "/disa-returns-submission/reporting-window/status/Z1234")
+        FakeRequest(GET, "/disa-returns-submission/monthly/Z1234/reporting-status")
           .withHeaders(AUTHORIZATION -> "internal-auth-token")
       ).get
-      val otherUser = route(
+      val otherUser  = route(
         app,
-        FakeRequest(GET, "/disa-returns-submission/reporting-window/status/Z5678")
+        FakeRequest(GET, "/disa-returns-submission/monthly/Z5678/reporting-status")
           .withHeaders(AUTHORIZATION -> "internal-auth-token")
       ).get
 
       (contentAsJson(overridden) \ "reportingWindowOpen").as[Boolean] mustBe true
+      (contentAsJson(overridden) \ "reportingWindowStart").as[String] mustBe now.minusSeconds(60).toString
+      (contentAsJson(overridden) \ "reportingWindowEnd").as[String] mustBe now.plusSeconds(60).toString
       (contentAsJson(otherUser) \ "reportingWindowOpen").as[Boolean] mustBe false
     }
 
@@ -91,7 +93,7 @@ class ReportingWindowOverrideISpec extends BaseISpec with BeforeAndAfterEach {
     }
 
     "reject invalid Z-references on write and status routes" in {
-      val writeRequest = FakeRequest(PUT, "/reporting-window-override/Z123")
+      val writeRequest  = FakeRequest(PUT, "/reporting-window-override/Z123")
         .withHeaders(CONTENT_TYPE -> JSON)
         .withJsonBody(
           Json.obj(
@@ -99,7 +101,7 @@ class ReportingWindowOverrideISpec extends BaseISpec with BeforeAndAfterEach {
             "endDate"   -> now.plusSeconds(60).toString
           )
         )
-      val statusRequest = FakeRequest(GET, "/disa-returns-submission/reporting-window/status/not-a-z-reference")
+      val statusRequest = FakeRequest(GET, "/disa-returns-submission/monthly/not-a-z-reference/reporting-status")
         .withHeaders(AUTHORIZATION -> "internal-auth-token")
 
       status(route(app, writeRequest).get) mustBe BAD_REQUEST

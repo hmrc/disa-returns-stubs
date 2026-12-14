@@ -17,32 +17,40 @@
 package uk.gov.hmrc.disareturnsstubs.services
 
 import uk.gov.hmrc.disareturnsstubs.config.AppConfig
+import uk.gov.hmrc.disareturnsstubs.models.ReportingWindow
 import uk.gov.hmrc.disareturnsstubs.repositories.ReportingWindowOverrideRepository
 
-import java.time.{Clock, Instant, LocalDate}
+import java.time.{Instant, LocalDate, ZoneOffset}
 import javax.inject.{Inject, Singleton}
 import scala.concurrent.{ExecutionContext, Future}
 
 @Singleton
 class ReportingWindowService @Inject() (
   repository: ReportingWindowOverrideRepository,
-  appConfig: AppConfig,
-  clock: Clock
+  appConfig: AppConfig
 )(implicit ec: ExecutionContext) {
 
-  def isOpen(zReference: String): Future[Boolean] =
+  def window(zReference: String, now: Instant): Future[ReportingWindow] =
     repository.getActive(zReference).map {
       case Some(overrideWindow) =>
-        val now = Instant.now(clock)
-        !now.isBefore(overrideWindow.startDate) && !now.isAfter(overrideWindow.endDate)
-      case None                 => isDefaultReportingWindowOpen
+        ReportingWindow(
+          start = overrideWindow.startDate,
+          end = overrideWindow.endDate,
+          isOpen = !now.isBefore(overrideWindow.startDate) && !now.isAfter(overrideWindow.endDate)
+        )
+      case None                 => defaultWindow(now)
     }
 
-  private def isDefaultReportingWindowOpen: Boolean = {
-    val dayOfMonth                = LocalDate.now(clock).getDayOfMonth
-    val isWithinDeclarationPeriod =
-      dayOfMonth >= appConfig.declarationPeriodStart && dayOfMonth <= appConfig.declarationPeriodEnd
+  private def defaultWindow(now: Instant): ReportingWindow = {
+    val date       = LocalDate.ofInstant(now, ZoneOffset.UTC)
+    val dayOfMonth = date.getDayOfMonth
+    val startDay   = math.min(appConfig.declarationPeriodStart, date.lengthOfMonth)
+    val endDay     = math.min(appConfig.declarationPeriodEnd, date.lengthOfMonth)
 
-    isWithinDeclarationPeriod
+    ReportingWindow(
+      start = date.withDayOfMonth(startDay).atStartOfDay(ZoneOffset.UTC).toInstant,
+      end = date.withDayOfMonth(endDay).atTime(23, 59, 59).atZone(ZoneOffset.UTC).toInstant,
+      isOpen = dayOfMonth >= appConfig.declarationPeriodStart && dayOfMonth <= appConfig.declarationPeriodEnd
+    )
   }
 }
